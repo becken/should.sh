@@ -38,6 +38,14 @@ else
   BLUE=
 fi
 
+header() {
+  printf "%80s\n" "" | tr ' ' -
+  while [ $# -gt 0 ]; do
+    echo "$1"; shift
+    printf "%80s\n" "" | tr ' ' -
+  done
+}
+
 should() {
   printf "${BLUE}Test:${PLAIN} Should %-61s" "$*"
   ((++TESTS_TOTAL))
