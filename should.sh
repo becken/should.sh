@@ -85,3 +85,31 @@ summary() {
   fi
   printf "%80s\n" "" | tr ' ' -
 }
+
+declare CAPTURED_OUTPUT CAPTURED_ERROR CAPTURED_STATUS
+capture() {
+  local command=$1
+  local file
+  file=$(mktemp err_XXXXXX)
+  CAPTURED_OUTPUT=$(eval "$command" 2>"$file") && CAPTURED_STATUS=0 || CAPTURED_STATUS=$?
+  CAPTURED_ERROR=$(<"$file")
+  rm "$file"
+}
+
+output() {
+  echo "$CAPTURED_OUTPUT"
+  echo "$CAPTURED_ERROR" >&2
+  return 1
+}
+
+error() {
+  echo "$CAPTURED_ERROR"
+  echo "$CAPTURED_ERROR" >&2
+  return 1
+}
+
+status() {
+  echo "$CAPTURED_STATUS"
+  echo "$CAPTURED_ERROR" >&2
+  return 1
+}
