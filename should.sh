@@ -53,26 +53,49 @@ should() {
 
 assert() {
   local command=$1
+  # Get expect args
+  local expect_flags="-q"
+  if [ "${2:-}" = "-r" ]; then
+    expect_flags+=E; shift
+  else
+    expect_flags+=Fx
+  fi
+  if [ "${2:-}" = "-z" ]; then
+    expect_flags+=z; shift
+  fi
   local expect=${2:-}
+  # Get pattern args
+  local pattern_flags="-"
+  if [ "${3:-}" = "-r" ]; then
+    pattern_flags+=E; shift
+  else
+    pattern_flags+=F
+  fi
   local pattern=${3:-}
-  local output status found error
-  output=$($command 2>&1) && status=0 || status=$?
-  if { [ -n "$expect" ] && grep -qFx "$expect" <<< "$output"; } ||
+  # Eval command
+  local file output status error
+  file=$(mktemp err_XXXXXX)
+  output=$(eval "$command" 2>"$file") && status=0 || status=$?
+  error=$(<"$file")
+  rm "$file"
+  # Assert status or fancy grep
+  if { [ -n "$expect" ] && grep "$expect_flags" "$expect" <<< "$output"; } ||
      { [ -z "$expect" ] && [ "$status" -eq 0 ]; }; then
     echo -e "[${GREEN}PASS${PLAIN}]"
     ((++TESTS_PASS))
   else
     echo -e "[${RED}FAIL${PLAIN}]"
     ((++TESTS_FAIL))
-    [ -n "$expect" ] && echo "Expect: $expect"
-    if [ -n "$pattern" ]; then
-      found=$(grep "$pattern" <<< "$output")
-      [ -n "$found" ] && echo "Found:  $found"
+    if [ -n "$expect" ]; then
+      local found
+      echo "Expect: $expect"
+      if [ -n "$pattern" ] && found=$(grep "$pattern_flags" "$pattern" <<< "$output"); then
+        echo "Found:  $found"
+      elif [ -n "$output" ] && [ "$(wc -l <<< "$output")" -eq 1 ]; then
+        echo "Output: $output"
+      fi
     fi
-    if [ -z "${found:-}" ] && [ "$status" -ne 0 ]; then
-      error=$(tail -1 <<< "$output")
-      [ -n "$error" ] && echo "Error: $error" || true
-    fi
+    if [ -n "$error" ]; then echo -e "$RED$error$PLAIN"; fi
   fi
 }
 
